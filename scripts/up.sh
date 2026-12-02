@@ -156,7 +156,7 @@ echo
 kubectl -n "$ns" get tenantscalers,deployments,pods
 cat <<'URLS'
 
-Dashboard    http://127.0.0.1:8080
+Dashboard    http://127.0.0.1:18080
 Gateway      http://127.0.0.1:8081   (needs a tenant key)
 Controller   http://127.0.0.1:18090/decisions
 

@@ -72,6 +72,45 @@ function Probe($exe, $argv) {
     [pscustomobject]@{ Ok = ($LASTEXITCODE -eq 0); Out = $out }
 }
 
+# AssertPortsFree refuses to create the cluster when a host port it needs is
+# already taken. Docker sets a container's port bindings up only when the
+# container is CREATED: if a host port is held at that moment the binding is
+# dropped, `kind create cluster` still succeeds, and every later step passes --
+# leaving this script to report a working stack over a URL that answers
+# nothing, or someone else's service. Recreating the node does not recover it
+# while the port is held, so creation time is the only useful moment to look.
+#
+# A held port is not always visible. Docker Desktop binds host ports for
+# LoadBalancer Services in its own Kubernetes, and those appear in neither
+# netstat nor Get-NetTCPConnection. Binding the socket is the one check that
+# sees them, so that is what this does. It runs only on the create path: a
+# cluster that is already up holds these ports itself, and re-running this
+# script must stay safe.
+$hostPorts = [ordered]@{ 18080 = 'the dashboard'; 8081 = 'the gateway'; 18090 = 'the controller' }
+function AssertPortsFree {
+    Step 'checking the host ports'
+    $taken = @()
+    foreach ($p in $hostPorts.Keys) {
+        $probe = $null
+        try {
+            $probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, [int]$p)
+            $probe.Start()
+        } catch {
+            $taken += "  ${p}: $($hostPorts[$p])"
+        } finally {
+            if ($probe) { try { $probe.Stop() } catch {} }
+        }
+    }
+    if ($taken.Count -eq 0) { return }
+    throw ("These host ports are already in use, so the cluster's port mappings would be " +
+        "dropped silently and this script would claim success over a dead URL:`n" +
+        ($taken -join "`n") + "`n" +
+        "Stop whatever holds them and run this again. The usual cause here is another " +
+        "project's LoadBalancer Service in Docker Desktop's own Kubernetes " +
+        "(kubectl --context docker-desktop get svc -A), which netstat cannot see. " +
+        "To move a port instead, edit deploy/kind/kind-config.yaml and `$hostPorts together.")
+}
+
 # ---------------------------------------------------------------- preflight
 Step 'checking the tools'
 Need docker  'Install Docker Desktop, or point DOCKER_HOST at any Docker daemon.'
@@ -145,6 +184,7 @@ if ($Recreate -and ($existing -contains $cluster)) {
     Run kind @('delete', 'cluster', '--name', $cluster)
     $existing = @()
 }
+if (-not ($existing -contains $cluster)) { AssertPortsFree }
 if ($existing -contains $cluster) {
     Write-Output "==> cluster $cluster is already there"
 } else {
@@ -235,7 +275,7 @@ foreach ($d in $clients) { Run kubectl @('-n', $ns, 'rollout', 'status', "deploy
 Write-Output ''
 Run kubectl @('-n', $ns, 'get', 'tenantscalers,deployments,pods')
 Write-Output ''
-Write-Output 'Dashboard    http://127.0.0.1:8080'
+Write-Output 'Dashboard    http://127.0.0.1:18080'
 Write-Output 'Gateway      http://127.0.0.1:8081   (needs a tenant key)'
 Write-Output 'Controller   http://127.0.0.1:18090/decisions'
 Write-Output ''

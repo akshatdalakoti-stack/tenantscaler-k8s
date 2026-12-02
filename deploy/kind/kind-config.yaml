@@ -17,12 +17,21 @@
 # extraPortMappings, bound to 127.0.0.1 so nothing is offered to the
 # network, map the three node ports to the ports you actually use:
 #
-#   8080   dashboard   (deploy/k8s/50-dashboard.yaml)   <- the one to open
+#   18080  dashboard   (deploy/k8s/50-dashboard.yaml)   <- the one to open
 #   8081   gateway     (deploy/k8s/20-gateway.yaml)     keyed, for your own loadgen
 #   18090  controller  (deploy/k8s/30-controller.yaml)  /decisions, /status
 #
-# The host's own 8080 must be free: a `tenantscaler demo` running outside
-# the cluster uses the same port, so stop it first.
+# The dashboard was on 8080 until it collided with another project on this
+# machine: a LoadBalancer Service in Docker Desktop's own Kubernetes holds
+# 127.0.0.1:8080, and such a binding does not appear in netstat, so nothing
+# here could see it. Docker establishes a container's port bindings only when
+# the container is CREATED: it dropped this one silently, `kind create` still
+# succeeded, and the documented URL answered someone else's 404. Neither
+# restarting nor recreating the node recovers it while the port is held.
+# 8080 is the most contended port on any development machine, so the
+# dashboard no longer asks for it. scripts/up.ps1 now checks all three ports
+# before creating the cluster and stops with the name of the port instead of
+# reporting success over a dead URL.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: tenantscaler
@@ -30,7 +39,7 @@ nodes:
   - role: control-plane
     extraPortMappings:
       - containerPort: 30080
-        hostPort: 8080
+        hostPort: 18080
         listenAddress: "127.0.0.1"
         protocol: TCP
       - containerPort: 30081

@@ -21,7 +21,7 @@ You need **Docker**, **kind**, **kubectl** and **Go 1.27**. Nothing else, and no
 ./scripts/up.sh
 ```
 
-That one command creates the kind cluster, builds the image, downloads the model once (~400 MB, SHA-256 pinned) and copies it onto the node, generates a key file outside the repository, installs the CRD and the Secret, applies everything, and waits for the rollout. Then open **http://127.0.0.1:8080**.
+That one command creates the kind cluster, builds the image, downloads the model once (~400 MB, SHA-256 pinned) and copies it onto the node, generates a key file outside the repository, installs the CRD and the Secret, applies everything, and waits for the rollout. Then open **http://127.0.0.1:18080**.
 
 It is safe to run again: an existing cluster, key file and model are reused, and only the image and manifests are refreshed.
 
@@ -45,7 +45,7 @@ Three node ports are mapped to localhost, and to localhost only:
 
 | URL | What |
 |---|---|
-| http://127.0.0.1:8080 | the dashboard |
+| http://127.0.0.1:18080 | the dashboard |
 | http://127.0.0.1:8081 | the gateway (needs a tenant key) |
 | http://127.0.0.1:18090/decisions | the controller's reasoning, as JSON |
 
@@ -191,7 +191,7 @@ The `internal/k8s` tests are worth knowing about: they parse every manifest unde
 
 Unit tests, `go vet` and `./scripts/lint.ps1` pass. Every manifest, the new ones included, is decoded into its typed Go struct with strict field validation — the same rules the API server applies, so a misspelled, wrongly cased or misplaced field fails the build rather than the deploy. Verified by hand too: the three PowerShell scripts parse, `scripts/keys.ps1` writes a key file in the LF, no-BOM shape `kubectl --from-env-file` needs, and the gateway starts on the cluster's own config with those keys (`config OK: pool "shared-llm-pool" capacity 4 replicas, 3 tenants`, then `tenantKeys=3 adminKey=true`, dispatch window 2 per replica). The model is downloaded and its SHA-256 matches the pin.
 
-The cluster runs. `./scripts/up.ps1` goes from nothing to a working stack and exits 0, with all ten pods ready and the dashboard answering 200 on `http://127.0.0.1:8080` under the badge **KUBERNETES: REAL llama.cpp replicas**. Everything below came out of that cluster, not the simulator.
+The cluster runs. `./scripts/up.ps1` goes from nothing to a working stack and exits 0, with all ten pods ready and the dashboard answering 200 on `http://127.0.0.1:18080` under the badge **KUBERNETES: REAL llama.cpp replicas**. Everything below came out of that cluster, not the simulator.
 
 Arbitration, with the controller's own wording. During c's spike:
 

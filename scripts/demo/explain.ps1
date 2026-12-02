@@ -9,10 +9,10 @@
 # Run it in its own PowerShell window next to the dashboard; Ctrl+C stops it:
 #   ./scripts/demo/explain.ps1
 # It works against the in-cluster dashboard too, since kind maps it to the
-# same 127.0.0.1:8080. The CPU section then finds no llama-server processes,
+# same 127.0.0.1:18080. The CPU section then finds no llama-server processes,
 # because the replicas are pods: use `kubectl -n tenantscaler top pods`
 # instead (needs metrics-server).
-param([string]$Dashboard = 'http://127.0.0.1:8080', [int]$Every = 2)
+param([string]$Dashboard = 'http://127.0.0.1:18080', [int]$Every = 2)
 $ErrorActionPreference = 'Stop'
 $colors = @{ CONTROLLER = 'Cyan'; POOL = 'Cyan'; REPLICAS = 'Yellow'; TRAFFIC = 'Green'; CPU = 'Magenta'; TENANTS = 'White'; ERROR = 'Red' }
 
