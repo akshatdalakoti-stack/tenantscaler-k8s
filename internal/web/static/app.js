@@ -374,7 +374,7 @@ window.TS = window.TS || {};
     p.ttft.update({
       xs, xMax: shared.xMax, yMax: shared.yMax, empty: emptyText(s, state),
       series: sc.tenants.map((t, i) => ({ name: t.name, colorVar: tenantColor(i),
-        ys: s.samples.map((x) => (x.tenants && x.tenants[t.name] ? x.tenants[t.name].p99TtftSeconds : null)) }))
+        ys: s.samples.map((x) => { const tw = liveTenant(x.tenants, t.name); return tw ? tw.p99TtftSeconds : null; }) }))
         .filter((x) => x.colorVar),
       thresholds: sloThresholds(sc.tenants),
       // The replayed trace's spike window; live traffic spikes whenever it does.
@@ -443,6 +443,20 @@ window.TS = window.TS || {};
   // live window, while it runs: a stopped stack's last window is old and
   // compares with nothing). A live window does not count its failed
   // requests, so with shedding its share is unknown (null).
+  // liveTenant finds a tenant's live window whatever the case of its name.
+  // A scenario names its tenants A, B and C; a watched cluster's come from
+  // TenantScaler resources, and Kubernetes names are lower case. Matching
+  // exactly made every live figure read as missing: the per-tenant table
+  // said "no completions" while the gateway was reporting them, and the
+  // TTFT chart drew nothing because every point came back null.
+  function liveTenant(bag, name) {
+    if (!bag || !name) return null;
+    if (bag[name]) return bag[name];
+    const want = String(name).toLowerCase();
+    for (const k of Object.keys(bag)) if (k.toLowerCase() === want) return bag[k];
+    return null;
+  }
+
   function tenantFigures(s) {
     const out = { kind: null, by: {} };
     if (!s) return out;
@@ -452,14 +466,14 @@ window.TS = window.TS || {};
         let att = null;
         if (t.requests > 0 && U.isNum(t.attainmentPct)) att = (t.attainmentPct / 100) * (t.requests - t.shed) / t.requests;
         else if (t.requests > 0 && t.shed === t.requests) att = 0;
-        out.by[t.tenant] = { att, p99: t.p99TtftSeconds, shed: t.shed };
+        out.by[String(t.tenant).toLowerCase()] = { att, p99: t.p99TtftSeconds, shed: t.shed };
       }
       return out;
     }
     const last = s.status === "running" && s.samples && s.samples.length ? s.samples[s.samples.length - 1] : null;
     if (last && last.tenants) {
       out.kind = "live";
-      for (const [name, tw] of Object.entries(last.tenants)) out.by[name] = { att: tw.shed > 0 ? null : tw.attainment, p99: tw.p99TtftSeconds, shed: tw.shed };
+      for (const [name, tw] of Object.entries(last.tenants)) out.by[name.toLowerCase()] = { att: tw.shed > 0 ? null : tw.attainment, p99: tw.p99TtftSeconds, shed: tw.shed };
     }
     return out;
   }
@@ -497,7 +511,8 @@ window.TS = window.TS || {};
   // whole runs, or both live windows of a side-by-side run).
   function renderTenantTable(p, s, sc, windowSeconds, base) {
     const mine = tenantFigures(s);
-    const versus = (name) => (base && base.kind && base.kind === mine.kind ? versusChip(mine.by[name], base.by[name]) : null);
+    const key = (name) => String(name).toLowerCase();
+    const versus = (name) => (base && base.kind && base.kind === mine.kind ? versusChip(mine.by[key(name)], base.by[key(name)]) : null);
     U.clear(p.rows);
     const row = (cells) => p.rows.appendChild(U.el("tr", {}, cells.map((c, i) => U.el(i ? "td" : "th", i ? {} : { scope: "row" }, c))));
     const target = (name) => (sc.tenants.find((t) => t.name === name) || {}).targetFraction;
@@ -513,7 +528,7 @@ window.TS = window.TS || {};
     if (last && last.tenants) {
       U.setText(p.scope, "(live, last " + windowSeconds + " s, gateway-measured)");
       for (const t of sc.tenants) {
-        const tw = last.tenants[t.name] || {};
+        const tw = liveTenant(last.tenants, t.name) || {};
         row([tenantName(t.name, sc), U.isNum(tw.attainment) ? U.pct(tw.attainment * 100) : "no completions",
           U.sec(tw.p99TtftSeconds), U.isNum(tw.shed) ? tw.shed + " in " + windowSeconds + " s" : "—",
           sloStatus(tw.attainment, t.targetFraction, tw.shed, versus(t.name))]);

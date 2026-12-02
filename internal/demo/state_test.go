@@ -2,9 +2,11 @@ package demo
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 
+	"tenantscaler/internal/config"
 	"tenantscaler/internal/eval"
 	"tenantscaler/internal/gateway"
 	"tenantscaler/internal/model"
@@ -101,5 +103,33 @@ func TestTenantResults(t *testing.T) {
 	}
 	if c.Requests != 2 || c.Shed != 1 || *c.AttainmentPct != 100 || *c.ShedPct != 50 {
 		t.Errorf("C %+v", c)
+	}
+}
+
+// A cluster's tenants come from TenantScaler resources, so their names are
+// lower case, while the scenarios name theirs A, B and C. Matching the two
+// exactly left every SLO field zero, which the dashboard rendered as
+// "TTFT <= 0 s ... for 0% of requests" and as an empty TTFT chart, because
+// it scales that chart's y axis to 1.25 x the SLO.
+func TestScenarioSLOsSurviveATenantNameCaseDifference(t *testing.T) {
+	cfg := config.Default()
+	for i := range cfg.Tenants {
+		cfg.Tenants[i].Name = strings.ToLower(cfg.Tenants[i].Name)
+	}
+	sc := workload.RealDemoScenario()
+
+	info := describeScenario(sc, sim.ScenarioRoles(sc), cfg)
+
+	if len(info.Tenants) == 0 {
+		t.Fatal("no tenants described")
+	}
+	for _, ti := range info.Tenants {
+		if ti.TTFTSeconds <= 0 || ti.TargetFraction <= 0 {
+			t.Errorf("tenant %q: TTFT %v s, target %v -- the config's SLO was not matched",
+				ti.Name, ti.TTFTSeconds, ti.TargetFraction)
+		}
+		if ti.MaxReplicas == 0 {
+			t.Errorf("tenant %q: maxReplicas 0, the config's share was not matched", ti.Name)
+		}
 	}
 }

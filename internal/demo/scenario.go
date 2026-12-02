@@ -2,6 +2,7 @@ package demo
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"tenantscaler/internal/config"
@@ -101,7 +102,15 @@ func describeScenario(sc workload.Scenario, roles sim.Roles, cfg config.Config) 
 	for _, p := range sc.Tenants {
 		ti := TenantInfo{Name: p.Tenant, Kind: p.Kind}
 		for _, t := range cfg.Tenants {
-			if t.Name == p.Tenant {
+			// Case-insensitively: the scenarios name their tenants A, B
+			// and C, while a cluster's tenants come from TenantScaler
+			// resources and Kubernetes names are lower case. Matching
+			// exactly left every SLO field zero when observing a cluster,
+			// which the dashboard then rendered as "TTFT <= 0 s ... for 0%
+			// of requests" -- and, because the TTFT chart scales its y axis
+			// to 1.25 x the SLO, as an empty chart with its SLO line lying
+			// on the zero gridline.
+			if strings.EqualFold(t.Name, p.Tenant) {
 				ti.TTFTSeconds, ti.TPOTMillis, ti.TargetFraction = t.SLO.TTFTSeconds, t.SLO.TPOTMillis, t.SLO.TargetFraction
 				ti.GuaranteedReplicas, ti.MaxReplicas = t.GuaranteedReplicas, t.MaxReplicas
 			}
