@@ -68,33 +68,33 @@ Mitigated, not eliminated: the dashboard moved off 8080 to **18080**, and
 the port's name instead of reporting success. A port taken *after* the
 cluster is created will still break quietly.
 
-## Half the dashboard is empty against a cluster
+## The dashboard against a cluster
 
 The dashboard was built for the host-side A/B demo, where it runs both stacks
-itself and compares them. The Kubernetes deployment runs it in **observe
-mode** instead (`demo -observe-gateway -observe-controller`), where it only
-reads the cluster. In that mode, as of 2026-12-02:
+itself. The Kubernetes deployment runs it in **observe mode** instead
+(`demo -observe-gateway -observe-controller`), where it only reads the
+cluster.
 
-- The **decision log works and is the reason to open the page at all**: live
-  records, newest first, each with the arbiter's reasoning in plain English —
-  "c got 0 replicas: no demand this cycle, so its guarantee of 1 is free for
-  others to borrow until it needs it back."
-- The **per-tenant table reads "no completions" and "n/a"** for every tenant,
-  even while the controller's own `/status` is reporting completions, shed
-  counts and p99 TTFT for all three.
-- The **p99 TTFT chart stays empty** — only the dashed SLO line is drawn. The
-  replicas chart does work.
-- The **baseline panel says "Not run"** and takes up half the width, because
-  in observe mode there is no baseline to run.
-- The scenario line prints **"TTFT ≤ 0 s and TPOT ≤ 0 ms for 0% of
-  requests"**: the SLO fields are not read from the cluster's config, so they
-  render as zeros.
+Until 2026-12-02 most of it was blank in that mode: the per-tenant table read
+"no completions" for every tenant while the gateway was reporting them, the
+p99 TTFT chart drew nothing, and the scenario line claimed the SLO was
+"TTFT ≤ 0 s … for 0% of requests". One cause, in three places. A scenario
+names its tenants `A`, `B` and `C`; a cluster's tenants come from
+`TenantScaler` resources, and Kubernetes names are lower case. The SLO lookup
+in `describeScenario`, the chart's per-sample lookup and the table's lookup
+all matched exactly, so each found nothing — and because the TTFT chart
+scales its y axis to 1.25 × the SLO, a zero SLO collapsed the scale as well.
+All three now match without regard to case, and a test covers the first.
 
-None of this affects the controller or the gateway, which is why it had not
-been noticed: the cluster behaves correctly and only its presentation is
-wrong. But anyone opening the dashboard expecting the numbers in
-`docs/BENCHMARKS.md` will not find them there — those come from
-`/status`, `/decisions` and the engines' own counters, via `scripts/bench.py`.
+What is still true in observe mode, by design rather than by defect:
+
+- The **baseline panel says "Not run"** and takes half the width. There is no
+  baseline stack to compare against when the dashboard is only watching.
+- The **"Side by side" section stays empty** for the same reason.
+
+So the page shows live TTFT per tenant against the SLO line, the replica
+count, the per-tenant table and the decision log — but half the layout is
+built for a comparison that observe mode does not perform.
 
 ## Things the design does not do
 
