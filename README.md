@@ -49,27 +49,31 @@ Three node ports are mapped to localhost, and to localhost only:
 | http://127.0.0.1:8081 | the gateway (needs a tenant key) |
 | http://127.0.0.1:18090/decisions | the controller's reasoning, as JSON |
 
-## The controller, deciding
+## The demo
 
-![The TenantScaler decision log, live against the cluster](docs/media/dashboard.gif)
+![TenantScaler arbitrating a contended pool, live](docs/media/demo.gif)
 
-30 s of the live decision log, recorded off the running cluster on 2026-12-02
-(`docs/media/dashboard.mp4` is the same clip). Every cycle writes one record
-per tenant, and the reasoning is the product, not a log line: *"c got 1
-replica: its guarantee of 1; no spare capacity was left to borrow. It wanted
-3, so its sheddable requests get 429 until capacity frees up."* The cycle
-before it, *"b got 0 replicas: no demand this cycle, so its guarantee of 1 is
-free for others to borrow until it needs it back"* — the lending and reclaim,
-stated by the thing that did it.
+A 20 s excerpt. The whole guided tour is **[docs/media/demo.mp4](docs/media/demo.mp4)**,
+94 s, filmed off the running cluster on 2026-12-02 through the DevTools
+screencast — the page itself, never the desktop, and nothing staged or
+replayed.
 
-In this mode the dashboard only reads the cluster, so the A/B panels above the
-log stay empty; `docs/LIMITATIONS.md` says what else does not render there.
+It walks the live p99 TTFT against the 2 s SLO line, the replica count the
+controller sets, the per-tenant table, and the decision log, where the
+reasoning is the product rather than a log line: *"c got 1 replica: its
+guarantee of 1; no spare capacity was left to borrow. It wanted 3, so its
+sheddable requests get 429 until capacity frees up."* And a cycle earlier,
+*"b got 0 replicas: no demand this cycle, so its guarantee of 1 is free for
+others to borrow until it needs it back"* — the lending and the reclaim,
+stated by the thing that did them.
 
-**Measured, and not flattering:** `docs/BENCHMARKS.md` has the numbers from
-this cluster — the noisy tenant absorbed 141 of 142 shed requests and tenant a
-was never shed once, while *every* tenant, including the well-behaved ones,
-missed the 2 s TTFT target because the pool is too small for this hardware.
-`docs/LIMITATIONS.md` is the list of what that means and what was never tested.
+The captions carry the unflattering half too, because it is the same half the
+tables show. Over the benchmark runs the noisy tenant absorbed **141 of 142**
+shed requests and tenant a was never shed once; under contention every tenant,
+the well-behaved ones included, missed the 2 s TTFT target, because the pool
+is too small for this hardware. Uncontended they meet it comfortably — 736 ms
+and 984 ms in a window caught while filming. `docs/BENCHMARKS.md` has the
+measurements and `docs/LIMITATIONS.md` what they do not support.
 
 ## What you are looking at
 
