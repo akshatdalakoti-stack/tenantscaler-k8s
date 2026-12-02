@@ -49,6 +49,28 @@ Three node ports are mapped to localhost, and to localhost only:
 | http://127.0.0.1:8081 | the gateway (needs a tenant key) |
 | http://127.0.0.1:18090/decisions | the controller's reasoning, as JSON |
 
+## The controller, deciding
+
+![The TenantScaler decision log, live against the cluster](docs/media/dashboard.gif)
+
+30 s of the live decision log, recorded off the running cluster on 2026-12-02
+(`docs/media/dashboard.mp4` is the same clip). Every cycle writes one record
+per tenant, and the reasoning is the product, not a log line: *"c got 1
+replica: its guarantee of 1; no spare capacity was left to borrow. It wanted
+3, so its sheddable requests get 429 until capacity frees up."* The cycle
+before it, *"b got 0 replicas: no demand this cycle, so its guarantee of 1 is
+free for others to borrow until it needs it back"* — the lending and reclaim,
+stated by the thing that did it.
+
+In this mode the dashboard only reads the cluster, so the A/B panels above the
+log stay empty; `docs/LIMITATIONS.md` says what else does not render there.
+
+**Measured, and not flattering:** `docs/BENCHMARKS.md` has the numbers from
+this cluster — the noisy tenant absorbed 141 of 142 shed requests and tenant a
+was never shed once, while *every* tenant, including the well-behaved ones,
+missed the 2 s TTFT target because the pool is too small for this hardware.
+`docs/LIMITATIONS.md` is the list of what that means and what was never tested.
+
 ## What you are looking at
 
 Tenant **c** spikes for 40 s every 2 minutes, by itself, forever. Each time it does:
