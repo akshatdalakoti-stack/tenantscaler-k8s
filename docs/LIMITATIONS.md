@@ -12,8 +12,16 @@ requests, and tenant a was never shed once. That part works.
 In the same runs, **tenant a exceeded its 2 s p99 TTFT bound in 4 of the 5
 windows that completed any requests**, despite never being shed. Fair
 queueing decides *whose* requests are refused when capacity runs out. It
-cannot create capacity. On this machine there is not enough of it, so every
-tenant misses the latency target, the well-behaved ones included.
+cannot create capacity. On this machine there is not enough of it, so under
+contention every tenant misses the latency target, the well-behaved ones
+included.
+
+**Under contention** is the operative qualifier, and the benchmark windows
+are nearly all contended, because c spikes every two minutes. While the pool
+is *not* contended the victims meet the SLO comfortably — 736 ms and 984 ms
+p99 TTFT, both reading MET, in a window caught while filming the demo. So
+this is not a system that is always slow. It is a pool that cannot absorb c's
+spike and keep three tenants inside 2 s at the same time, on this hardware.
 
 If you take one thing from this repository, it should be the first result, not
 the second. The second is a property of a laptop, and it is stated here so
